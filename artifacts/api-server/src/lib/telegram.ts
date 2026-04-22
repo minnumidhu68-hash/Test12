@@ -175,6 +175,10 @@ function formatHelpMsg(): string {
     `/reset          — Reset all stats & history`,
     `/chatid         — Show your Chat ID`,
     ``,
+    `*📱 Termux Auto-Fetch*`,
+    `/termux — Step-by-step Termux setup guide`,
+    `/script — Get the full auto-fetch bash script`,
+    ``,
     `_27-Algorithm Ensemble Engine 🔬_`,
   ].join("\n");
 }
@@ -193,6 +197,168 @@ async function broadcastToAll(text: string, opts?: TelegramBot.SendMessageOption
       }
     }
   }
+}
+
+// ─── Termux setup messages ────────────────────────────────────────────────────
+
+function getTermuxGuide(token: string): string {
+  return [
+    `╔══════════════════════╗`,
+    `  📱 *TERMUX AUTO-SETUP*`,
+    `╚══════════════════════╝`,
+    ``,
+    `Run this script on your phone to auto-fetch results every 30s from the lottery site and submit them to this bot automatically.`,
+    ``,
+    `*Step 1 — Install Termux*`,
+    `Download from F-Droid (NOT Play Store):`,
+    `f-droid.org/packages/com.termux`,
+    ``,
+    `*Step 2 — Install packages*`,
+    `\`\`\``,
+    `pkg update -y && pkg install -y curl termux-api`,
+    `\`\`\``,
+    ``,
+    `*Step 3 — Enable Wake Lock* (keeps Termux alive 24/7)`,
+    `\`\`\``,
+    `termux-wake-lock`,
+    `\`\`\``,
+    ``,
+    `*Step 4 — Get your Chat ID*`,
+    `First send /start to this bot, then run:`,
+    `\`\`\``,
+    `curl -s "https://api.telegram.org/bot${token}/getUpdates" | grep -o '"id":[0-9]*' | head -1`,
+    `\`\`\``,
+    ``,
+    `*Step 5 — Create the script*`,
+    `\`\`\``,
+    `nano ~/wingo_auto.sh`,
+    `\`\`\``,
+    `Paste the script (send /script to get it), set your CHAT_ID, then:`,
+    `\`\`\``,
+    `chmod +x ~/wingo_auto.sh`,
+    `bash ~/wingo_auto.sh`,
+    `\`\`\``,
+    ``,
+    `*Step 6 — Run in background*`,
+    `\`\`\``,
+    `nohup bash ~/wingo_auto.sh > ~/wingo.log 2>&1 &`,
+    `tail -f ~/wingo.log`,
+    `\`\`\``,
+    ``,
+    `📩 Send /script to get the full bash script.`,
+    `📩 Send /chatid to get your Chat ID quickly.`,
+  ].join("\n");
+}
+
+function getScript(token: string, appUrl: string): string[] {
+  const script = `#!/data/data/com.termux/files/usr/bin/bash
+# =============================================
+# WINGO AUTO-RESULT FETCHER FOR TERMUX
+# Fetches result every 30s → sends to Telegram
+# =============================================
+
+BOT_TOKEN="${token}"
+BOT_URL="${appUrl}"
+CHAT_ID=""   # <-- paste your Chat ID here (use /chatid in the bot)
+PERIOD=30
+
+RED='\\033[0;31m'; GRN='\\033[0;32m'; YEL='\\033[1;33m'; NC='\\033[0m'
+
+echo -e "\${YEL}===== WINGO AUTO-FETCHER =====${NC}"
+
+send_tg() {
+  [ -z "$CHAT_ID" ] && return
+  curl -s -X POST "https://api.telegram.org/bot$BOT_TOKEN/sendMessage" \\
+    -H "Content-Type: application/json" \\
+    -d "{\\"chat_id\\":\\"$CHAT_ID\\",\\"text\\":\\"$1\\",\\"parse_mode\\":\\"Markdown\\"}" > /dev/null
+}
+
+submit() {
+  curl -s -X POST "$BOT_URL/api/wingo/result" \\
+    -H "Content-Type: application/json" \\
+    -d "{\\"number\\":$1}" > /dev/null
+}
+
+fetch_ar() {
+  curl -s -X POST "https://ar-lottery01.com/api/webapi/GetNoaverageEmerdList" \\
+    -H "Content-Type: application/json" \\
+    -H "User-Agent: Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Mobile Safari/537.36" \\
+    -H "Origin: https://ar-lottery01.com" \\
+    -d '{"pageSize":5,"pageNo":1,"typeId":1,"language":0,"action":0}' \\
+    --max-time 8 2>/dev/null
+}
+
+fetch_site() {
+  curl -s -X POST "https://$1/api/webapi/GetNoaverageEmerdList" \\
+    -H "Content-Type: application/json" \\
+    -H "User-Agent: Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Mobile Safari/537.36" \\
+    -H "Origin: https://$1" \\
+    -d "{\\"pageSize\\":5,\\"pageNo\\":1,\\"typeId\\":$2,\\"language\\":0,\\"action\\":0}" \\
+    --max-time 8 2>/dev/null
+}
+
+parse_num() { echo "$1" | grep -oP '"number":\\s*"?\\K[0-9]+' | head -1; }
+parse_per() { echo "$1" | grep -oP '"issueNumber":\\s*"?\\K[0-9]+' | head -1; }
+
+if [ -z "$CHAT_ID" ]; then
+  UPD=$(curl -s "https://api.telegram.org/bot$BOT_TOKEN/getUpdates")
+  CHAT_ID=$(echo "$UPD" | grep -o '"id":[0-9]*' | head -1 | grep -o '[0-9]*')
+  [ -z "$CHAT_ID" ] && echo -e "\${RED}Send /start to bot first, then re-run${NC}" && exit 1
+  echo -e "\${GRN}Auto-detected Chat ID: $CHAT_ID${NC}"
+fi
+
+send_tg "🤖 *Wingo Auto-Fetcher Started!* Fetching every ${PERIOD}s."
+echo -e "\${GRN}Running... Press Ctrl+C to stop${NC}"
+
+LAST=""
+FAILS=0
+
+while true; do
+  RESP=$(fetch_ar)
+  NUM=$(parse_num "$RESP")
+  PER=$(parse_per "$RESP")
+
+  if [ -z "$NUM" ]; then
+    for ST in "ssgame7.com:1" "tcmantrimall.com:1" "bigdaddy.game:1"; do
+      S="\${ST%%:*}"; T="\${ST##*:}"
+      RESP=$(fetch_site "$S" "$T")
+      NUM=$(parse_num "$RESP"); PER=$(parse_per "$RESP")
+      [ -n "$NUM" ] && break
+    done
+  fi
+
+  if [ -n "$NUM" ] && [ "$PER" != "$LAST" ]; then
+    LAST="$PER"; FAILS=0
+    echo -e "\${GRN}✓ Result: $NUM (period $PER)${NC}"
+    submit "$NUM"
+  elif [ -z "$NUM" ]; then
+    FAILS=$((FAILS+1))
+    echo -e "\${RED}✗ No result (attempt $FAILS)${NC}"
+    [ $FAILS -eq 5 ] && send_tg "⚠️ Auto-fetch failed 5x. Submit manually: /result <number>" && FAILS=0
+  else
+    echo "  Same period ($PER), waiting..."
+  fi
+
+  NOW=$(date +%s)
+  WAIT=$(( PERIOD - (NOW % PERIOD) ))
+  echo "  Next fetch in ${WAIT}s..."
+  sleep "$WAIT"
+done`;
+
+  // Split into chunks ≤ 4000 chars for Telegram's limit
+  const chunks: string[] = [];
+  const lines = script.split("\n");
+  let chunk = "```bash\n";
+  for (const line of lines) {
+    if ((chunk + line + "\n```").length > 4000) {
+      chunks.push(chunk + "```");
+      chunk = "```bash\n" + line + "\n";
+    } else {
+      chunk += line + "\n";
+    }
+  }
+  if (chunk.trim().length > 8) chunks.push(chunk + "```");
+  return chunks;
 }
 
 // ─── Core logic ───────────────────────────────────────────────────────────────
@@ -271,6 +437,8 @@ export function startBot(): void {
     { command: "toggle",  description: "Pause / Resume prediction engine" },
     { command: "reset",   description: "Reset all stats and history" },
     { command: "chatid",  description: "Show your Chat ID" },
+    { command: "termux",  description: "Termux auto-fetch setup guide" },
+    { command: "script",  description: "Get the full Termux bash script" },
     { command: "stop",    description: "Unsubscribe from predictions" },
     { command: "help",    description: "Show all commands" },
   ]).then(() => logger.info("Bot commands registered with Telegram"))
@@ -400,6 +568,45 @@ export function startBot(): void {
   bot.onText(/\/chatid/, (msg) => {
     bot!.sendMessage(msg.chat.id,
       `🆔 Your Chat ID: \`${msg.chat.id}\`\n_Use this in the Termux auto-scraper script_`,
+      { parse_mode: "Markdown" }
+    );
+  });
+
+  // ── /termux ───────────────────────────────────────────────────────────────
+  bot.onText(/\/termux/, (msg) => {
+    bot!.sendMessage(msg.chat.id, getTermuxGuide(token), { parse_mode: "Markdown" });
+  });
+
+  // ── /script ───────────────────────────────────────────────────────────────
+  bot.onText(/\/script/, async (msg) => {
+    const chatId = msg.chat.id;
+    const appUrl = process.env.REPLIT_DEV_DOMAIN
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+      : "https://your-app.replit.app";
+
+    await bot!.sendMessage(chatId,
+      `📄 *Termux Auto-Fetch Script*\nCopy each part below into \`~/wingo_auto.sh\`\nSet your *CHAT_ID* before running.\n\nSend /chatid to get your Chat ID.`,
+      { parse_mode: "Markdown" }
+    );
+
+    const parts = getScript(token, appUrl);
+    for (const part of parts) {
+      await bot!.sendMessage(chatId, part, { parse_mode: "Markdown" });
+    }
+
+    await bot!.sendMessage(chatId,
+      [
+        `✅ *Script ready!* Now run:`,
+        `\`\`\``,
+        `chmod +x ~/wingo_auto.sh`,
+        `bash ~/wingo_auto.sh`,
+        `\`\`\``,
+        `_Or in background:_`,
+        `\`\`\``,
+        `nohup bash ~/wingo_auto.sh > ~/wingo.log 2>&1 &`,
+        `tail -f ~/wingo.log`,
+        `\`\`\``,
+      ].join("\n"),
       { parse_mode: "Markdown" }
     );
   });
