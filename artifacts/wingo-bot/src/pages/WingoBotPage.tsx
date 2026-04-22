@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { numberToColor, numberToSize } from "@/lib/algorithms";
 import type { Color, Size } from "@/lib/algorithms";
+import TermuxSetupPage from "./TermuxSetupPage";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const API = `${BASE}/api/wingo`;
@@ -46,7 +47,7 @@ export default function WingoBotPage() {
   const [botState, setBotState] = useState<BotState | null>(null);
   const [betInput, setBetInput] = useState("10");
   const [manualNum, setManualNum] = useState("");
-  const [tab, setTab] = useState<"dashboard" | "history" | "algorithms">("dashboard");
+  const [tab, setTab] = useState<"dashboard" | "history" | "algorithms" | "termux">("dashboard");
   const [submitting, setSubmitting] = useState(false);
   const [wakeLock, setWakeLock] = useState(false);
   const [lastPred, setLastPred] = useState<PredRec | null>(null);
@@ -233,14 +234,14 @@ export default function WingoBotPage() {
         )}
 
         {/* Tabs */}
-        <div className="flex bg-gray-900 border border-gray-700 rounded-xl p-1 mb-4">
-          {(["dashboard", "history", "algorithms"] as const).map((t) => (
+        <div className="grid grid-cols-4 bg-gray-900 border border-gray-700 rounded-xl p-1 mb-4 gap-1">
+          {(["dashboard", "history", "algorithms", "termux"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${tab === t ? "bg-yellow-400 text-gray-900" : "text-gray-500 hover:text-gray-300"}`}
+              className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${tab === t ? "bg-yellow-400 text-gray-900" : "text-gray-500 hover:text-gray-300"}`}
             >
-              {t}
+              {t === "termux" ? "📱 Setup" : t}
             </button>
           ))}
         </div>
@@ -355,45 +356,26 @@ export default function WingoBotPage() {
               </div>
             </div>
 
-            {/* Termux Commands */}
-            <div className="bg-gray-900 border border-yellow-800/60 rounded-xl p-4">
-              <p className="text-xs text-yellow-500 uppercase tracking-wider mb-3">Termux 24/7 Commands</p>
-              <div className="bg-gray-950 rounded-lg p-3 text-xs space-y-2 overflow-x-auto">
-                <div>
-                  <p className="text-gray-500 mb-1"># Step 1: Install Termux-API</p>
-                  <p className="text-green-400">pkg install termux-api</p>
-                </div>
-                <div>
-                  <p className="text-gray-500 mb-1"># Step 2: Keep screen + session alive</p>
-                  <p className="text-green-400">termux-wake-lock</p>
-                </div>
-                <div>
-                  <p className="text-gray-500 mb-1"># Step 3: Show persistent notification</p>
-                  <p className="text-green-400 break-all">termux-notification --ongoing --id 1 --title "Wingo Bot" --content "Running 24/7"</p>
-                </div>
-                <div>
-                  <p className="text-gray-500 mb-1"># Step 4: Submit results to your bot via Telegram</p>
-                  <p className="text-yellow-400"># Just message your bot: /result 5</p>
-                </div>
-                <div>
-                  <p className="text-gray-500 mb-1"># Step 5: Keep Termux alive in background loop</p>
-                  <p className="text-green-400">while true; do sleep 29; echo "tick $(date)"; done</p>
-                </div>
-              </div>
-              <p className="text-xs text-gray-600 mt-2">To submit results automatically, use your Telegram bot commands.</p>
-            </div>
-
+            {/* Quick Telegram commands */}
             <div className="bg-gray-900 border border-blue-800/60 rounded-xl p-4">
               <p className="text-xs text-blue-400 uppercase tracking-wider mb-2">Telegram Bot Commands</p>
-              <div className="text-xs space-y-1.5 text-gray-400">
-                <p><span className="text-yellow-400">/start</span> — Subscribe to auto-predictions</p>
-                <p><span className="text-yellow-400">/predict</span> — Get prediction now</p>
-                <p><span className="text-yellow-400">/result 5</span> — Submit result (0-9)</p>
-                <p><span className="text-yellow-400">/stats</span> — View stats & balance</p>
-                <p><span className="text-yellow-400">/setbet 50</span> — Set bet amount</p>
-                <p><span className="text-yellow-400">/stop</span> — Unsubscribe</p>
+              <div className="grid grid-cols-2 gap-1.5 text-xs text-gray-400">
+                <div><span className="text-yellow-400">/start</span> — Subscribe</div>
+                <div><span className="text-yellow-400">/predict</span> — Get prediction</div>
+                <div><span className="text-yellow-400">/result 5</span> — Submit result</div>
+                <div><span className="text-yellow-400">/stats</span> — Win/Loss stats</div>
+                <div><span className="text-yellow-400">/setbet 50</span> — Set bet</div>
+                <div><span className="text-yellow-400">/stop</span> — Unsubscribe</div>
               </div>
             </div>
+
+            {/* Termux pointer */}
+            <button
+              onClick={() => setTab("termux")}
+              className="w-full py-3 bg-yellow-900/30 border border-yellow-700/60 text-yellow-400 text-xs font-bold rounded-xl hover:bg-yellow-900/50 transition-all"
+            >
+              📱 Termux Auto-Fetch Setup →
+            </button>
 
             <button
               onClick={resetAll}
@@ -496,6 +478,11 @@ export default function WingoBotPage() {
               </div>
             )}
           </div>
+        )}
+
+        {/* Termux Setup Tab */}
+        {tab === "termux" && (
+          <TermuxSetupPage botUrl={typeof window !== "undefined" ? window.location.origin : ""} />
         )}
 
       </div>
