@@ -201,52 +201,44 @@ async function broadcastToAll(text: string, opts?: TelegramBot.SendMessageOption
 
 // ─── Termux setup messages ────────────────────────────────────────────────────
 
+function he(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function getTermuxGuide(token: string): string {
+  const getIdCmd = `curl -s "https://api.telegram.org/bot${token}/getUpdates" | grep -o '"id":[0-9]*' | head -1`;
   return [
     `╔══════════════════════╗`,
-    `  📱 *TERMUX AUTO-SETUP*`,
+    `  📱 <b>TERMUX AUTO-SETUP</b>`,
     `╚══════════════════════╝`,
     ``,
-    `Run this script on your phone to auto-fetch results every 30s from the lottery site and submit them to this bot automatically.`,
+    `Run this script on your phone to auto-fetch lottery results every 30s and send them to this bot automatically.`,
     ``,
-    `*Step 1 — Install Termux*`,
+    `<b>Step 1 — Install Termux</b>`,
     `Download from F-Droid (NOT Play Store):`,
     `f-droid.org/packages/com.termux`,
     ``,
-    `*Step 2 — Install packages*`,
-    `\`\`\``,
-    `pkg update -y && pkg install -y curl termux-api`,
-    `\`\`\``,
+    `<b>Step 2 — Install packages</b>`,
+    `<pre>pkg update -y &amp;&amp; pkg install -y curl termux-api</pre>`,
     ``,
-    `*Step 3 — Enable Wake Lock* (keeps Termux alive 24/7)`,
-    `\`\`\``,
-    `termux-wake-lock`,
-    `\`\`\``,
+    `<b>Step 3 — Enable Wake Lock</b> (keeps Termux alive 24/7)`,
+    `<pre>termux-wake-lock</pre>`,
     ``,
-    `*Step 4 — Get your Chat ID*`,
+    `<b>Step 4 — Get your Chat ID</b>`,
     `First send /start to this bot, then run:`,
-    `\`\`\``,
-    `curl -s "https://api.telegram.org/bot${token}/getUpdates" | grep -o '"id":[0-9]*' | head -1`,
-    `\`\`\``,
+    `<pre>${he(getIdCmd)}</pre>`,
+    `Or just send /chatid to this bot — it shows your ID instantly.`,
     ``,
-    `*Step 5 — Create the script*`,
-    `\`\`\``,
-    `nano ~/wingo_auto.sh`,
-    `\`\`\``,
+    `<b>Step 5 — Create the script</b>`,
+    `<pre>nano ~/wingo_auto.sh</pre>`,
     `Paste the script (send /script to get it), set your CHAT_ID, then:`,
-    `\`\`\``,
-    `chmod +x ~/wingo_auto.sh`,
-    `bash ~/wingo_auto.sh`,
-    `\`\`\``,
+    `<pre>chmod +x ~/wingo_auto.sh\nbash ~/wingo_auto.sh</pre>`,
     ``,
-    `*Step 6 — Run in background*`,
-    `\`\`\``,
-    `nohup bash ~/wingo_auto.sh > ~/wingo.log 2>&1 &`,
-    `tail -f ~/wingo.log`,
-    `\`\`\``,
+    `<b>Step 6 — Run in background</b>`,
+    `<pre>nohup bash ~/wingo_auto.sh &gt; ~/wingo.log 2&gt;&amp;1 &amp;\ntail -f ~/wingo.log</pre>`,
     ``,
     `📩 Send /script to get the full bash script.`,
-    `📩 Send /chatid to get your Chat ID quickly.`,
+    `📩 Send /chatid to get your Chat ID instantly.`,
   ].join("\n");
 }
 
@@ -574,7 +566,7 @@ export function startBot(): void {
 
   // ── /termux ───────────────────────────────────────────────────────────────
   bot.onText(/\/termux/, (msg) => {
-    bot!.sendMessage(msg.chat.id, getTermuxGuide(token), { parse_mode: "Markdown" });
+    bot!.sendMessage(msg.chat.id, getTermuxGuide(token), { parse_mode: "HTML" });
   });
 
   // ── /script ───────────────────────────────────────────────────────────────
@@ -585,29 +577,26 @@ export function startBot(): void {
       : "https://your-app.replit.app";
 
     await bot!.sendMessage(chatId,
-      `📄 *Termux Auto-Fetch Script*\nCopy each part below into \`~/wingo_auto.sh\`\nSet your *CHAT_ID* before running.\n\nSend /chatid to get your Chat ID.`,
-      { parse_mode: "Markdown" }
+      `📄 <b>Termux Auto-Fetch Script</b>\nCopy the script below into <code>~/wingo_auto.sh</code>\nSet your <b>CHAT_ID</b> before running.\n\nSend /chatid to get your Chat ID instantly.`,
+      { parse_mode: "HTML" }
     );
 
     const parts = getScript(token, appUrl);
     for (const part of parts) {
-      await bot!.sendMessage(chatId, part, { parse_mode: "Markdown" });
+      // Send as plain pre block — no extra parse_mode needed, wrap in HTML pre
+      await bot!.sendMessage(chatId, `<pre>${he(part.replace(/^```bash\n?/, "").replace(/\n?```$/, ""))}</pre>`, { parse_mode: "HTML" });
     }
 
     await bot!.sendMessage(chatId,
       [
-        `✅ *Script ready!* Now run:`,
-        `\`\`\``,
-        `chmod +x ~/wingo_auto.sh`,
-        `bash ~/wingo_auto.sh`,
-        `\`\`\``,
-        `_Or in background:_`,
-        `\`\`\``,
-        `nohup bash ~/wingo_auto.sh > ~/wingo.log 2>&1 &`,
-        `tail -f ~/wingo.log`,
-        `\`\`\``,
+        `✅ <b>Script ready!</b> Now run:`,
+        `<pre>chmod +x ~/wingo_auto.sh`,
+        `bash ~/wingo_auto.sh</pre>`,
+        `<i>Or run in background:</i>`,
+        `<pre>nohup bash ~/wingo_auto.sh &gt; ~/wingo.log 2&gt;&amp;1 &amp;`,
+        `tail -f ~/wingo.log</pre>`,
       ].join("\n"),
-      { parse_mode: "Markdown" }
+      { parse_mode: "HTML" }
     );
   });
 
